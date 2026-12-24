@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "artefact": "inventory",
+  "requirements": [
+    {
+      "id": "inventory-database",
+      "kind": "database",
+      "port": "database",
+      "contract": "CONTRACT.md",
+      "compatibility": "PostgreSQL 18 with transactions, constraints, row-level security, an inventory schema, distinct migration and runtime roles, encrypted backup and tested restore",
+      "optional": false,
+      "failureBehavior": "Refuse composition or affected operations; no in-memory or file fallback"
+    },
+    {
+      "id": "inventory-time-assurance",
+      "kind": "time",
+      "port": "clock",
+      "contract": "CONTRACT.md",
+      "compatibility": "UTC source with qualified synchronisation evidence, supplied through the clock port",
+      "optional": false,
+      "failureBehavior": "Refuse time-sensitive admission; never invent time or assurance"
+    },
+    {
+      "id": "inventory-export-storage",
+      "kind": "object-storage",
+      "port": "files",
+      "contract": "CONTRACT.md",
+      "compatibility": "Scoped private custody with expiry through the Storage contract",
+      "optional": true,
+      "failureBehavior": "Fail the export job; never publish a link",
+      "absenceBehavior": "Export content streams from the database and no bytes are retained"
+    }
+  ]
+}
