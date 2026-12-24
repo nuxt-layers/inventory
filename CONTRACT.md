@@ -78,8 +78,9 @@ Declared to Configuration with owner `inventory`, definition version 1, visibili
 
 | Key | Type and default | Bounds; level | Effect |
 |---|---|---|---|
-| `inventory.reservation-default-seconds` | integer, 900 | 1–604800, not above maximum; account | Expiry offered when a screen omits one; existing expiry unchanged |
-| `inventory.reservation-max-seconds` | integer, 86400 | 1–604800; account | Longest accepted reservation or renewal |
+| `inventory.reservation-default-seconds` | integer, 900 | ≥ 1, not above maximum; installation, tenant, account | Expiry offered when a screen omits one; existing expiry unchanged |
+| `inventory.reservation-max-seconds` | integer, 86400 | ≥ 1, no fixed upper bound; installation, tenant, account | Longest accepted reservation or renewal, measured from commit |
+| `inventory.reservation-ceiling-seconds` | integer, none | ≥ 1; installation only | Operator's optional cap on every maximum; absent means no cap |
 | `inventory.safety-stock` | decimal, `"0"` | ≥ 0; profile | Withheld from availability; an increase can block reservations |
 | `inventory.reorder-point` | decimal, `"0"` | ≥ safety stock; profile | Replenishment threshold |
 | `inventory.reorder-target` | decimal, `"0"` | ≥ reorder point; profile | Suggested quantity is target less eligible |
@@ -103,6 +104,8 @@ Declared to Configuration with owner `inventory`, definition version 1, visibili
 | `inventory.commands-per-minute` | integer, 60 | ≥ 1; platform | Per principal; approved service quotas may differ |
 | `inventory.max-pending-outbox` | integer, 100000 | ≥ 1; platform | Per account; at the limit new event-bearing commands refuse |
 | `inventory.outbox-batch` | integer, 100 | 1–100; platform | Delivery batch |
+
+**Reservation duration.** The operator and users set how long stock may be held. The nearest set maximum applies: account, then owning group, tenant, installation, default. The effective maximum is the lower of that value and the operator's ceiling, and the effective default is never above it. A higher value has no effect beyond the ceiling; a ceiling set or lowered later does not change existing expiry. An expiry that is not a valid instant rejects `inventory.invalid-input`.
 
 Precedence is platform ceiling, then tenant, group and account or profile; a lower level never weakens a mandatory control. A missing required setting, an invalid value or an unreadable revision refuses the affected command; historical reads continue. Each decision records the setting revision. Changes apply prospectively. Settings hold no secrets. Authority mode and provider binding are account state, changed only by `setAuthority`; the default is native.
 
@@ -741,7 +744,7 @@ A command that needs prior evidence waits for the accepted receipt whatever the 
 |---|---|---|
 | `check` | `getAvailability` | `eligible` or `refused` |
 | `hold` | `reserve` with `partial: false` and `expiresAt` = Booking's `expiry` | `held` |
-| `confirm` | `renewReservation` to the interval's end | `confirmed`; refused if beyond `inventory.reservation-max-seconds` or no longer eligible |
+| `confirm` | `renewReservation` to the interval's end | `confirmed`; refused if beyond the effective reservation maximum or no longer eligible |
 | `change` | `amendReservation` | unchanged state |
 | `release`, `compensate` | `releaseReservation` of the whole remainder | `released` or `compensated`; refused after issue, which needs a return |
 | `read-back` | `getReservation`, found by obligation | current state |
