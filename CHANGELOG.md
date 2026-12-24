@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 - Make reservation duration operator and user defined
+
+- Remove the fixed seven-day limit on `inventory.reservation-max-seconds` and `inventory.reservation-default-seconds`, and allow them at installation, tenant and account level.
+- Add the optional operator cap `inventory.reservation-ceiling-seconds`.
+- Document the target only; this is not an implementation or a release.
+
 ## 2026-12-24 - Complete the target public contract
 
 - Extend [CONTRACT.md](CONTRACT.md) from the Booking-facing facet to the whole Inventory capability. The facet types and method signatures are unchanged.
