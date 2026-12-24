@@ -70,6 +70,13 @@ Normative for the interface consumed, once the provider is implemented and accep
 | Audit contract | Accountable evidence | [CONTRACT.md](https://github.com/nuxt-layers/audit/blob/master/CONTRACT.md) |
 | Logging contract | Diagnostics | [CONTRACT.md](https://github.com/nuxt-layers/logging/blob/master/CONTRACT.md) |
 | Message Queue contract | Event custody | [CONTRACT.md](https://github.com/nuxt-layers/message-queue/blob/master/CONTRACT.md) |
+| Authorisation contract | Permission declarations | [CONTRACT.md](https://github.com/nuxt-layers/authorisation/blob/master/CONTRACT.md) |
+| Scheduler contract | Task invocation | [CONTRACT.md](https://github.com/nuxt-layers/scheduler/blob/master/CONTRACT.md) |
+| Booking contract | Stock commitment consumer | [CONTRACT.md](https://github.com/nuxt-layers/booking/blob/master/CONTRACT.md) |
+| Asset contract | Source evidence consumer | [CONTRACT.md](https://github.com/nuxt-layers/asset/blob/master/CONTRACT.md) |
+| Accounting contract | Source fact consumer | [CONTRACT.md](https://github.com/nuxt-layers/accounting/blob/master/CONTRACT.md) |
+| Reporting contract | Report source consumer | [CONTRACT.md](https://github.com/nuxt-layers/reporting/blob/master/CONTRACT.md) |
+| Search contract | Search source consumer | [CONTRACT.md](https://github.com/nuxt-layers/search/blob/master/CONTRACT.md) |
 | Product contract | Product and unit facts | [CONTRACT.md](https://github.com/nuxt-layers/product/blob/master/CONTRACT.md) |
 | Policy contract | Policy evaluation | [CONTRACT.md](https://github.com/nuxt-layers/policy/blob/master/CONTRACT.md) |
 | Workflow contract | Procedure outcomes | [CONTRACT.md](https://github.com/nuxt-layers/workflow/blob/master/CONTRACT.md) |

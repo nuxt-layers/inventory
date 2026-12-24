@@ -108,7 +108,7 @@ Precedence is platform ceiling, then tenant, group and account or profile; a low
 
 ## Host passes
 
-`InventoryBindings` is one object. Inventory owns these port shapes: they state what Inventory consumes, not what another artefact exports. `@nuxt-layers/inventory/adapters` maps each published provider, so the host writes no domain adapter, store or relay.
+`InventoryBindings` is one object. Inventory owns these port shapes: they state what Inventory consumes, not what another artefact exports. `@nuxt-layers/inventory/adapters` maps each published provider as set out under *Provider and consumer reconciliation*, so the host writes no domain adapter, store or relay.
 
 | Binding | Required | Provider | Without it |
 |---|---|---|---|
@@ -116,7 +116,7 @@ Precedence is platform ceiling, then tenant, group and account or profile; a low
 | `database` | Yes | Application PostgreSQL 18 | Every operation refuses `inventory.storage-unavailable` |
 | `resolveCaller` | For HTTP and screens | IAM Integration | HTTP refuses |
 | `decide` | Yes | IAM Integration | Refuses `inventory.denied` or `inventory.source-unavailable` |
-| `clock` | Yes | Clock and qualified time evidence | Time-sensitive commands refuse `inventory.time-untrusted` |
+| `clock` | Yes | Clock, with Infrastructure's time-quality evidence | Time-sensitive commands refuse `inventory.time-untrusted` |
 | `uuid` | Yes | UUID Generator | New records refuse |
 | `configuration` | Yes | Configuration | Commands refuse `inventory.configuration-unavailable` |
 | `audit` | Yes | Audit | Commands needing prior evidence and sensitive disclosures refuse `inventory.audit-unavailable` |
@@ -168,17 +168,17 @@ interface InventoryBindings {
   integrations?: ExternalStockPort
   constraints?: { check(c: CallContext, input: { scope: Scope; action: 'retain'|'dispose'|'disclose'|'move'; subject: Ref }): Call<{ outcome: 'allow'|'refuse'|'unknown'; rules: readonly Ref[] }> }
   files?: StorageService                                 // storageFor('inventory'), Storage's published type
-  cache?: { get(key: string): Call<unknown>; set(key: string, value: unknown, seconds: number): Call<void>; invalidate(prefix: string): Call<void> }
+  cache?: CacheHandle                                    // Caching's published type, for the `inventory.advisory` namespace
   notices?: { request(c: CallContext, notice: { eventId: ID; type: InventoryEventType; scope: Scope; subject: Ref }): Call<{ accepted: boolean }> }
 }
 
 interface ConfigurationPort {
   effective(c: CallContext, input: { scope: Scope; resource?: { type: 'stock-account'|'stock-profile'; id: ID }; keys: readonly string[] }): Call<{ values: Record<string, unknown>; revision: string; validUntil: Instant }>
-  change(c: CallContext, input: { scope: Scope; resource?: { type: 'stock-account'|'stock-profile'; id: ID }; set: Record<string, unknown>; expectedRevision: string; operationKey: string }): Call<{ state: 'applied'|'pending'|'rejected'; revision?: string }>
+  change(c: CallContext, input: { caller: Caller; scope: Scope; resource?: { type: 'stock-account'|'stock-profile'; id: ID }; set: Record<string, unknown>; expectedRevision: string; operationKey: string }): Call<{ state: 'applied'|'pending'|'rejected'; revision?: string }>
 }
 interface AuditPort {
-  submit(c: CallContext, fact: InventoryAuditFact): Call<{ status: 'accepted'|'pending'|'rejected'|'uncertain'|'unavailable'; sourceEventId: ID; evidenceId?: string }>
-  reconcile(c: CallContext, sourceEventId: ID): Call<{ status: 'accepted'|'pending'|'rejected'|'uncertain'|'unavailable'; evidenceId?: string }>
+  submit(c: CallContext, fact: InventoryAuditFact): Call<{ status: 'accepted'|'pending'|'rejected'|'uncertain'|'unavailable'; sourceEventId: ID; evidenceId?: string; fingerprint?: string }>
+  reconcile(c: CallContext, fact: InventoryAuditFact, fingerprint?: string): Call<{ status: 'accepted'|'pending'|'rejected'|'uncertain'|'unavailable'; evidenceId?: string }>
 }
 interface EventTransportPort {   // Inventory supplies Message Queue's source-claim callbacks through the adapter
   handoff(c: CallContext, event: InventoryEvent): Call<{ outcome: 'accepted'|'duplicate'|'refused'|'unknown'; custodyId?: string }>
@@ -192,7 +192,7 @@ interface ProductFacts {
   holds: readonly string[]; validUntil: Instant
 }
 interface PolicyFacts {
-  scope: Scope; operation: InventoryOperation; operationRef: Ref; product?: Ref; use?: string
+  scope: Scope; operation: InventoryOperation; operationRef: Ref; operationKey: string; digest: string; product?: Ref; use?: string
   quantity?: Decimal; unit?: string; reason?: string; restrictions: readonly string[]
   effectiveAt: Instant; sourceRevisions: readonly Ref[]
 }
@@ -200,9 +200,16 @@ interface PolicyDecision {
   outcome: 'allow'|'refuse'|'not-applicable'|'unknown'; rules: readonly Ref[]
   procedures: readonly { requirement: Ref; independentApprover: boolean }[]; validUntil: Instant
 }
+interface ProcedureBinding {
+  operationRef: Ref; operationKey: string; revision: string
+  digest: string                 // SHA-256 of the canonical consequential input, lower-case hexadecimal
+  requirement: Ref               // the route Policy names
+  rules: readonly Ref[]          // the policy revisions relied on
+  participants: readonly Ref[]   // initiator and performer, for the route's separation of duties
+}
 interface ProcedurePort {
-  request(c: CallContext, input: { operationRef: Ref; revision: string; digest: string; requirement: Ref; participants: readonly Ref[] }): Call<{ case: Ref }>
-  outcome(c: CallContext, input: { case: Ref; operationRef: Ref; revision: string; digest: string }): Call<{ state: 'pending'|'refused'|'completed'|'unknown'; evidence?: Ref; approvers: readonly Ref[]; validUntil?: Instant }>
+  request(c: CallContext, input: { binding: ProcedureBinding; evaluatedAt: Instant; validUntil: Instant }): Call<{ case: Ref }>
+  outcome(c: CallContext, input: { case: Ref; binding: ProcedureBinding }): Call<{ state: 'pending'|'refused'|'completed'|'unknown'; evidence?: Ref; validUntil?: Instant }>
 }
 interface ExternalStockPort {
   capabilities(c: CallContext, binding: Ref): Call<{ functions: readonly InventoryOperation[]; guarantees: readonly ('exclusive-quantity'|'idempotency'|'read-back'|'stable-identity'|'hold-expiry')[] }>
@@ -212,7 +219,7 @@ interface ExternalStockPort {
 interface ExternalOutcome { disposition: 'verified'|'refused'|'pending'|'unknown'; reference?: string; providerRevision?: string; observedAt: Instant }
 ```
 
-`InventoryAuditFact` and `InventoryDiagnostic` are defined under *Accountable evidence* and *Diagnostics*. `PgPool` is the `pg` pool type; `UuidResult` and `StorageService` are imported as types from their owners' published contracts.
+`InventoryAuditFact` and `InventoryDiagnostic` are defined under *Accountable evidence* and *Diagnostics*. `PgPool` is the `pg` pool type; `UuidResult`, `StorageService` and `CacheHandle` are imported as types from their owners' published contracts.
 
 ### UUID Generator dependency binding
 
@@ -351,7 +358,7 @@ interface Action extends Stored { operation: InventoryOperation; state: 'committ
 interface Page<T> { items: readonly T[]; nextCursor?: string; authority: 'native'|'external'; asOfRevision: string; completeness: 'complete'|'partial' }
 interface Query<F = {}> { filter?: F; cursor?: string; limit?: number }
 interface Filter { accountId?: ID; product?: ID; lotCode?: string; serialCode?: string; locationId?: ID; custodian?: ID
-  state?: string; source?: ID; tag?: string; during?: Interval }
+  state?: string; source?: ID; tag?: string; during?: Interval }   // for reservations, `source` is the obligation's ID
 interface PositionRef { positionId: ID; positionRevision: string }
 interface NewStock { profileId: ID; locationId: ID; quantity: Decimal; unit: string; lotCode?: string; serialCode?: string; issuer?: Ref
   supplierLot?: string; manufactureDate?: LocalDate; expiryAt?: Instant; disposition?: Disposition; permittedUses?: readonly string[]
@@ -555,12 +562,13 @@ interface InventoryDiagnostic { eventId: ID; code: string; severity: 'info'|'war
 ```ts
 interface InventoryContributions {
   permissions: readonly { name: InventoryPermission; risk: 'low'|'medium'|'high'|'critical'; effect: 'view'|'change'; description: string }[]
-  settings: readonly unknown[]        // Configuration setting declarations
+  settings: readonly ConfigurationSettingDeclaration[]   // Configuration's published type
   errors: unknown                     // Error Normalisation catalogue, schema 1
   events: readonly InventoryEventType[]; audit: readonly string[]
   tasks: InventoryRuntime['tasks']; migrations: readonly { id: string }[]
   help: string; messages: string      // package resource directories
-  sources: { reporting?: unknown; search?: unknown; privacy?: unknown }   // typed by each consumer's published source interface
+  policy: readonly Definition[]       // Policy's published definition type
+  sources: { reporting?: ReportSource; search?: SearchSourceProvider; privacy?: SourceOwnerPort }   // Reporting, Search, Privacy
 }
 ```
 
@@ -597,7 +605,7 @@ Every command, query, download, job unit and offline replay checks current acces
 
 ### Assurance and procedures
 
-Authority cutover, cross-tenant transfer, Asset conversion, material adjustment override, destructive disposition, sensitive bulk export and weakening of configuration require phishing-resistant authentication within the last 10 minutes, else `inventory.assurance-required`; service callers need equivalent verified workload authority and any required human procedure evidence. For corrections, write-offs, restricted goods, cross-tenant transfer and authority change, Inventory asks `policy`. When the decision requires a procedure, Inventory returns `pending` or `inventory.procedure-required`, obtains a `workflow` outcome bound to the same operation, revision and digest, checks that any independent approver differs from the initiator, uses it once and re-checks access before committing. `unknown` or conflicting policy refuses; a confirmed absence of a condition adds none. No route bypasses these checks.
+Authority cutover, cross-tenant transfer, Asset conversion, material adjustment override, destructive disposition, sensitive bulk export and weakening of configuration require phishing-resistant authentication within the last 10 minutes, else `inventory.assurance-required`; service callers need equivalent verified workload authority and any required human procedure evidence. For corrections, write-offs, restricted goods, cross-tenant transfer and authority change, Inventory asks `policy`. When the decision requires a procedure, Inventory returns `pending` or `inventory.procedure-required`, obtains a `workflow` outcome bound to the same operation, revision and digest, names the initiator and performer as participants so that the route's separation of duties applies to them, accepts only a current approved outcome with its stage proofs, uses it once and re-checks access before committing. `unknown` or conflicting policy refuses; a confirmed absence of a condition adds none. No route bypasses these checks.
 
 ### Privacy and security
 
@@ -673,20 +681,86 @@ Direction is who calls whom. "Data" means information exchange with no package o
 
 Order of composition: database and migrations; identity, access, time, identifiers, configuration, audit, diagnostics and transport; Product and Policy; Inventory; then optional contributions and consumers. There is no dependency cycle: no provider above calls Inventory through a port Inventory depends on.
 
-## Consumed contracts and reconciliation
+## Provider and consumer reconciliation
 
-The ports are Inventory's. Each adapter is accepted only against the provider's implemented contract. Outstanding:
+Reconciled against the providers' and consumers' published `CONTRACT.md` files (see [RESOURCES.md](RESOURCES.md)). These are target contracts: an adapter is accepted only against the provider's implemented contract. Every mapping fails closed. A refusal stays a refusal, and a pending, partial, stale or unrecognised answer is never positive.
 
-| Item | To reconcile |
-|---|---|
-| Product | Its published contract does not yet offer tracking profile, unit conversion, classification or component facts (`ProductFacts`) |
-| Policy and Workflow | Map `PolicyFacts`, `PolicyDecision` and `ProcedurePort` to their published evaluation, request and outcome operations |
-| Integrations | Confirm a provider connection can state the guarantees in `ExternalStockPort` |
-| IAM Integration and Authorisation | Accept the permission declarations and caller fields |
-| Configuration | Register the declarations and the `stock-account` and `stock-profile` resource types |
-| Audit, Logging, Message Queue | Register event families, capture tiers, diagnostic codes and source-claim callbacks |
-| Booking | Booking's own port uses numeric quantities and a combined `confirm` operation. Its adapter must map exact decimal strings and this facet; Inventory adds no `confirm` |
-| Asset, Warehouse, Manufacturing, Logistics, Order, Checkout, Shopping Basket, Accounting, Reporting, Search, Privacy, Notifications, Storage, Caching | Accept the exchanges above when each side is implemented |
+`/adapters` types every provider import. Where a provider's `Ref` names its origin `source`, the adapter maps it to `owner`. Where a provider omits `installationId`, the adapter takes it from the composition.
+
+### Providers
+
+| Port | Published operations | Mapping and rules |
+|---|---|---|
+| `resolveCaller`, `decide` | IAM Integration `SharedIAM` | Same names and arguments. `Caller` is the subset Inventory reads; `decisionRef` is carried as the reference's `id`. Until IAM Integration publishes the combined ports, the host binds Authentication and Authorisation to the same shapes and refuses when it cannot establish every field |
+| Permission declarations | Authorisation `registerPermissions` | `owner: 'inventory'`; `name`, `risk`, `effect` and `description` as under *Permissions*; `scopes: ['tenant']`, and `['installation','tenant']` for `inventory:operate`; `publicEligible` only for `inventory.availability:read`; `guestEligible: false`; `delegable: true` except for `critical` and workload permissions; `ownerDelegable: false`; `facts: {}`. A `critical` permission is never granted to a service identity |
+| `clock` | Clock `ClockPort.now()` | `now` is Clock's. Clock publishes no assurance operation: the host supplies `assurance` from Infrastructure's time evidence, and absent evidence is `unknown` |
+| `uuid` | UUID Generator `generateUuid` | See *UUID Generator dependency binding* |
+| `configuration` | Configuration `resolveScopeEffective` and `ResourceSettings` | `effective` uses `atomicRequired: true`, under Inventory's registered service identity; `resource` maps to `{ tenantId, ownerGroupId, owner: 'inventory', type, id }` through `resolveEffective`. `validUntil` is the observation time plus `inventory.provider-freshness-seconds`. `change` runs as the initiating person: `requestChange` with `requestId` = `operationKey`. `applied` maps to `applied`; `accepted` and `pending` to `pending`; `rejected`, `cancelled`, `expired` and `conflicted` to `rejected`; `unknown` is reconciled by the same `requestId` |
+| Setting and resource registration | Configuration `ConfigurationSettingDeclaration`, `registerResourceContext` | Each declaration has `owner: 'inventory'`, `version: 1` and a validator. Inventory registers `stock-account` and `stock-profile` with `fallback: 'group'`, `contractVersion: '1'`, a read-only `qualify` and its own `validate` |
+| `audit` | Audit `submit`, `reconcileReceipt` | `source: 'inventory'`, `type: 'inventory.<name>'`, `version: 1`; `target` is `{ owner: 'inventory', type, id, revision }`; `policy`, `procedure` and `revisions` become `references`. `reconcile` calls `reconcileReceipt` when a fingerprint was returned, and otherwise submits again under the same `sourceEventId` |
+| `diagnostics` | Logging `submit` | `version: 1`, `eventId`, `code`, `severity` and `occurrenceTime` carry over; `operation` becomes `context.operation`; `category` is `operational`. The host gives the adapter its approved classification, purpose, retention, disclosure and preservation references |
+| `events` | Message Queue `ProducerTransport` | `Claim` has `producer: 'inventory'`, tenant scope, `eventId`, `eventType`, `schemaVersion: 1`, `occurredAt`, `committedAt`, the event as `payload` and the outbox sequence as `checkpoint`. The adapter supplies `verifyCommitted` and `checkpoint` over the outbox. `not-found` on reconciliation is `unknown` |
+| `policy` | Policy `registerDefinitions`, `evaluatePolicy` | Inventory contributes definition `inventory.stock-operation` with outcomes `allow` and `refuse`, `absence: 'permitted'`, and facts from `PolicyFacts`; the host supplies route references and the retention class. `resolved` maps to its outcome; `no_applicable_policy` to `not-applicable`; every other status to `unknown`. Each required procedure maps to its `route` and its `independent-approver` parameter; `revisions` to `rules` |
+| `workflow` | Workflow `requestApproval`, `getOutcome` | `SourceBinding` is `{ source and subject: operationRef, operationKey, requestId: operationRef.id, digest, profile: 'sha256-v1', participants }`; `RequirementEvidence` carries the Policy rules as `policyRevisions`, the requirement as `requiredRoutes` and `applicability: 'required'`. Only disposition `approved` with qualification `current` is `completed`; `pending` is `pending`; `invalid` or a rejected disposition is `refused`; anything else is `unknown` |
+| `integrations` | Integrations `getOperationCapabilities`, `submitProviderOperation`, `getAttempt`, `reconcileAttempt` | Operations are named `inventory.<operation>`. `idempotent` and `readBack` give the `idempotency` and `read-back` guarantees. Integrations states no other guarantee: `exclusive-quantity`, `stable-identity` and `hold-expiry` come from the reviewed operation schema registered for that connection, verified when authority is activated. An unproven guarantee is absent. `verified` is technical evidence; Inventory reads back before committing |
+| `constraints` | Legal Compliance `holds`, `qualify` | `retain` and `dispose` call `holds`; any current hold refuses. `disclose` and `move` call `qualify`: `permitted` or `not-applicable` is `allow`, `restricted` is `refuse`, anything else is `unknown`. Privacy instructions arrive through the privacy source |
+| `files` | Storage `storageFor('inventory')` | Used unchanged; disposal needs a current instruction |
+| `cache` | Caching `CacheHandle` | Namespace `inventory.advisory`, at most 30 seconds, tagged by account and invalidated on commit |
+| `notices` | Notifications `submitNotice` | `purpose` is the event type, `idempotencyKey` the `eventId`, `source` the subject and its revision. The host configures the audience and expiry per account. `accepted` or `held` is accepted custody, not delivery |
+| `products` | Product `validateSelection` | Gives the pinned revision, unit, tracking (only the four values of `ProductFacts`) and holds. See *Not yet resolvable* |
+
+Policy, Workflow, Integrations and IAM Integration publish these operations only within facets written for other consumers. Inventory uses the same operation names and shapes and needs no change to them; each provider must admit Inventory as a registered caller when its full contract is published.
+
+### Audit definitions
+
+`contributions.audit` names are registered as Audit event definitions. The host supplies policy, classification, purpose and retention values.
+
+| Names | Family | Capture tier |
+|---|---|---|
+| `access-denied` | 2 | `standard` |
+| `protected-read` | 7 | `critical` |
+| `export-disclosed` | 7, 8 | `critical` |
+| `authority-changed` | 4, 12 | `critical` |
+| `adjustment-approved` | 5 | `critical` |
+| `disposition` | 8 | `critical` |
+| `account-changed`, `settings-changed` | 4 | `controlled` |
+| `hold-changed`, `count-adjudicated`, `transfer-acknowledged` | 5 | `controlled` |
+| `observation-corrected`, `import-committed` | 5, 8 | `controlled` |
+| `reconciliation-resolved` | 5, 12 | `controlled` |
+| `recovery` | 13 | `controlled` |
+| `stock-command`, `reservation-command`, `adjustment-committed` | 5 | `standard` |
+| `job-control` | 13 | `standard` |
+
+A command that needs prior evidence waits for the accepted receipt whatever the tier of the names it emits.
+
+### Consumers
+
+**Booking.** `/adapters` exports `bookingCommitment(runtime)`, which satisfies Booking's `inventory.commitment` port. Booking's `resource` is a `stock-profile`; its quantity is a number, accepted only if its shortest decimal form is a valid quantity that converts back to the same number; the unit is the profile's base unit; the obligation is `obligationRef`, or else Booking's reservation.
+
+| Booking operation | Inventory | Reply state |
+|---|---|---|
+| `check` | `getAvailability` | `eligible` or `refused` |
+| `hold` | `reserve` with `partial: false` and `expiresAt` = Booking's `expiry` | `held` |
+| `confirm` | `renewReservation` to the interval's end | `confirmed`; refused if beyond `inventory.reservation-max-seconds` or no longer eligible |
+| `change` | `amendReservation` | unchanged state |
+| `release`, `compensate` | `releaseReservation` of the whole remainder | `released` or `compensated`; refused after issue, which needs a return |
+| `read-back` | `getReservation`, found by obligation | current state |
+
+Each call obtains its `Context` from `contextFor` with the request's caller, and Inventory decides access again. Confirmation reserves and never consumes. A committed result is `verified`; rejected is `refused`; `pending` and `unknown` carry over.
+
+**Asset.** `/adapters` exports `assetOwnerEvidence(runtime)`, which satisfies Asset's `ownerEvidence.verify`. `receipt` is an Inventory action ID; verification reads `getAction` and, for a transfer, `getTransfer`, and never calls back into Asset. It is `verified` only when the action is committed and its subject, scope and kind match: `reserve` with a reservation, `release` with an issue, `accept` with a receipt, `cancel` with a release, `compensate` with a return or compensating movement. `sourceRevision` is the action's revision.
+
+**Accounting.** Inventory calls nothing. A host intake turns movement events into `handleSourceFact`: `ownerRef` names the movement, `factKind` is `quantity`, or `cost` for cost evidence read with `inventory.cost:read`, with the movement's revision, effective date, quantity and unit. Accounting owns recognition and digest rules.
+
+**Reporting, Search, Privacy.** `contributions.sources` implements Reporting's `ReportSource` (quantities, movements, variance and ageing, never converted across units), Search's `SearchSourceProvider` (exact tag, lot, serial and product; no cost or restricted evidence) and Privacy's `SourceOwnerPort` (coverage, restriction, export and disposal, with holds honoured and history kept where required).
+
+**Warehouse, Manufacturing, Logistics, Order, Checkout, Shopping Basket, Pricing.** None publishes a stock-facing interface, so there is nothing to map. They call `InventoryService` or consume its events as described under *Inter-artefact relationships*, and their contracts must conform to this one.
+
+### Not yet resolvable
+
+| Item | What is missing | Until then |
+|---|---|---|
+| Product facts | Product publishes no read of unit conversions, physical or virtual classification, or kit components (`ProductFacts`) | `products` cannot establish a new stock profile, so `setStockProfile` refuses `inventory.source-unavailable`. Product must publish these facts |
 
 ## Lifecycle, shutdown and recovery
 

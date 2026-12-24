@@ -14,7 +14,7 @@ Inventory is the domain capability that owns quantitative physical stock: accoun
 
 - Change [CONTRACT.md](CONTRACT.md) with any public change, and keep [capability.json](capability.json) and [infrastructure-requirements.json](infrastructure-requirements.json) in agreement with it.
 - Keep the Booking-facing facet types and method signatures compatible.
-- Do not assume a provider export beyond its published contract; reconcile the items listed under *Consumed contracts and reconciliation*.
+- Do not assume a provider export beyond its published contract; keep the mappings under *Provider and consumer reconciliation* current.
 
 ### Implementation rules
 
