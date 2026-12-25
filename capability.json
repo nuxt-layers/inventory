@@ -102,13 +102,12 @@
     },
     {
       "capability": "Product",
-      "contractVersion": null,
+      "contractVersion": "^1",
       "optional": false,
       "interfaces": [
-        "product-definition"
+        "product-query"
       ],
-      "purpose": "Tracking, unit and component facts for classified stock",
-      "contractStatus": "unpublished"
+      "purpose": "Tracking, unit and component facts for classified stock"
     },
     {
       "capability": "Policy",

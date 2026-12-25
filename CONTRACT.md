@@ -710,7 +710,7 @@ Reconciled against the providers' and consumers' published `CONTRACT.md` files (
 | `files` | Storage `storageFor('inventory')` | Used unchanged; disposal needs a current instruction |
 | `cache` | Caching `CacheHandle` | Namespace `inventory.advisory`, at most 30 seconds, tagged by account and invalidated on commit |
 | `notices` | Notifications `submitNotice` | `purpose` is the event type, `idempotencyKey` the `eventId`, `source` the subject and its revision. The host configures the audience and expiry per account. `accepted` or `held` is accepted custody, not delivery |
-| `products` | Product `validateSelection` | Gives the pinned revision, unit, tracking (only the four values of `ProductFacts`) and holds. See *Not yet resolvable* |
+| `products` | Product `validateSelection` (compatibility 1) with quantity `1` in the base unit | `pinned` gives `product`; `descriptor` gives `baseUnit`, `unitConversions` (each `source` is the pinned reference), `tracking` (`none` is `bulk`), `classification`, `expiryTracked` as `expiryRequired` and `bundle.components`; also `holds` and `validUntil`. A factor or increment with more than six fraction digits is refused, never rounded |
 
 Policy, Workflow, Integrations and IAM Integration publish these operations only within facets written for other consumers. Inventory uses the same operation names and shapes and needs no change to them; each provider must admit Inventory as a registered caller when its full contract is published.
 
@@ -758,12 +758,6 @@ Each call obtains its `Context` from `contextFor` with the request's caller, and
 **Reporting, Search, Privacy.** `contributions.sources` implements Reporting's `ReportSource` (quantities, movements, variance and ageing, never converted across units), Search's `SearchSourceProvider` (exact tag, lot, serial and product; no cost or restricted evidence) and Privacy's `SourceOwnerPort` (coverage, restriction, export and disposal, with holds honoured and history kept where required).
 
 **Warehouse, Manufacturing, Logistics, Order, Checkout, Shopping Basket, Pricing.** None publishes a stock-facing interface, so there is nothing to map. They call `InventoryService` or consume its events as described under *Inter-artefact relationships*, and their contracts must conform to this one.
-
-### Not yet resolvable
-
-| Item | What is missing | Until then |
-|---|---|---|
-| Product facts | Product publishes no read of unit conversions, physical or virtual classification, or kit components (`ProductFacts`) | `products` cannot establish a new stock profile, so `setStockProfile` refuses `inventory.source-unavailable`. Product must publish these facts |
 
 ## Lifecycle, shutdown and recovery
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-25 - Adopt the published Product contract
+
+- Require Product `product-query`, compatibility 1, in place of the unpublished `product-definition`.
+- Map unit conversions, classification, expiry and kit components, which Product now publishes; no facts remain unresolvable.
+- Document the target only; nothing is implemented or released.
+
 ## 2026-12-24 - Make reservation duration operator and user defined
 
 - Remove the fixed seven-day limit on `inventory.reservation-max-seconds` and `inventory.reservation-default-seconds`, and allow them at installation, tenant and account level.
