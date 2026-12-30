@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "profile": "conceptual",
+  "id": "inventory",
+  "name": "Inventory",
+  "description": "Owns quantity-bearing stock accounts, reservations, committed movements, custody and material genealogy.",
+  "kind": "capability",
+  "subtype": "service",
+  "classification": "domain",
+  "ownership": "domain",
+  "designRecord": "docs/capabilities/inventory/capability-record.md",
+  "provides": [
+    {
+      "id": "stock-position",
+      "type": "service",
+      "description": "stock position within the stated ownership boundary."
+    },
+    {
+      "id": "stock-reservation",
+      "type": "service",
+      "description": "stock reservation within the stated ownership boundary."
+    },
+    {
+      "id": "stock-movement",
+      "type": "service",
+      "description": "stock movement within the stated ownership boundary."
+    },
+    {
+      "id": "material-genealogy",
+      "type": "service",
+      "description": "material genealogy within the stated ownership boundary."
+    },
+    {
+      "id": "stock-reconciliation",
+      "type": "service",
+      "description": "stock reconciliation within the stated ownership boundary."
+    },
+    {
+      "id": "stock-configuration",
+      "type": "configuration",
+      "description": "Owned stock settings and effective authority requirements."
+    },
+    {
+      "id": "stock-operations",
+      "type": "http-api",
+      "description": "Versioned scoped HTTP mappings to typed Inventory operations."
+    },
+    {
+      "id": "stock-events",
+      "type": "event",
+      "description": "Committed inventory facts and durable outbox."
+    },
+    {
+      "id": "stock-reporting",
+      "type": "query",
+      "description": "Scoped reports, native queries and portable exchange."
+    },
+    {
+      "id": "inventory-errors",
+      "type": "errors",
+      "description": "Stable source-owned error definitions."
+    },
+    {
+      "id": "inventory-presentation",
+      "type": "presentation",
+      "description": "Optional workspace and Android-compatible operator presentation."
+    },
+    {
+      "id": "inventory-help",
+      "type": "data",
+      "description": "Source-owned contextual help."
+    },
+    {
+      "id": "inventory-messages",
+      "type": "data",
+      "description": "Source-owned interface and error messages."
+    }
+  ],
+  "requires": [
+    {
+      "id": "iam-integration",
+      "optional": false,
+      "rationale": "Trusted caller and resource access",
+      "scope": "Protected scope and authority"
+    },
+    {
+      "id": "clock",
+      "optional": false,
+      "rationale": "Trusted temporal semantics",
+      "scope": "Commit, expiry and schedule time"
+    },
+    {
+      "id": "configuration",
+      "optional": false,
+      "rationale": "Versioned effective settings",
+      "scope": "Account and installation settings"
+    },
+    {
+      "id": "random-signature",
+      "optional": false,
+      "rationale": "Opaque identifiers",
+      "scope": "Owned record identity"
+    },
+    {
+      "id": "error-normalisation",
+      "optional": false,
+      "rationale": "Safe public error projection",
+      "scope": "Error contracts"
+    },
+    {
+      "id": "audit",
+      "optional": false,
+      "rationale": "Accountable evidence custody",
+      "scope": "Required accountable evidence"
+    },
+    {
+      "id": "logging",
+      "optional": false,
+      "rationale": "Structured diagnostics",
+      "scope": "Operational diagnostics"
+    },
+    {
+      "id": "message-queue",
+      "optional": false,
+      "rationale": "Durable event handoff",
+      "scope": "Source events"
+    },
+    {
+      "id": "product",
+      "optional": false,
+      "rationale": "Verified product and unit definitions",
+      "scope": "Classified physical stock"
+    },
+    {
+      "id": "policy",
+      "optional": false,
+      "rationale": "Governed policy evaluation",
+      "scope": "Governed actions"
+    },
+    {
+      "id": "workflow",
+      "optional": true,
+      "rationale": "Verified required procedure outcomes",
+      "scope": "Governed actions",
+      "absenceMode": "Actions requiring procedural completion unavailable."
+    },
+    {
+      "id": "integrations",
+      "optional": true,
+      "rationale": "Verified external authority/evidence",
+      "scope": "External stock mode",
+      "absenceMode": "Native scope remains; external authority cannot activate."
+    },
+    {
+      "id": "scheduler",
+      "optional": true,
+      "rationale": "Due maintenance triggers",
+      "scope": "Scheduled work",
+      "absenceMode": "Host invokes public bounded worker; expiry checked synchronously."
+    },
+    {
+      "id": "privacy",
+      "optional": true,
+      "rationale": "Verified rights and disposition constraints",
+      "scope": "Privacy-governed actions",
+      "absenceMode": "Refuse affected actions if required decisions unknown."
+    },
+    {
+      "id": "legal-compliance",
+      "optional": true,
+      "rationale": "Verified regulated goods and legal obligations",
+      "scope": "Regulated actions",
+      "absenceMode": "Refuse affected actions if required obligations unknown."
+    },
+    {
+      "id": "caching",
+      "optional": true,
+      "rationale": "Scoped advisory caching",
+      "scope": "Advisory summaries",
+      "absenceMode": "Read authoritative source."
+    },
+    {
+      "id": "storage",
+      "optional": true,
+      "rationale": "Protected export file custody",
+      "scope": "Selected export retention",
+      "absenceMode": "Exports stream from the authoritative database."
+    },
+    {
+      "id": "ui",
+      "optional": true,
+      "rationale": "Shared presentation primitives",
+      "scope": "Selected GUI",
+      "absenceMode": "Headless operation remains."
+    },
+    {
+      "id": "theme-manager",
+      "optional": true,
+      "rationale": "Effective shared theme",
+      "scope": "Selected GUI",
+      "absenceMode": "Headless operation remains."
+    },
+    {
+      "id": "help",
+      "optional": true,
+      "rationale": "Contextual help discovery",
+      "scope": "Selected help surface",
+      "absenceMode": "Native help and essential guidance remain supplied."
+    },
+    {
+      "id": "localisation",
+      "optional": true,
+      "rationale": "Source content translation",
+      "scope": "Optional translated content",
+      "absenceMode": "Retain original source content."
+    },
+    {
+      "id": "notifications",
+      "optional": true,
+      "rationale": "Delivery of notice intent",
+      "scope": "Selected notice flows",
+      "absenceMode": "Native exception queues remain; mandatory notice outcome not inferred."
+    }
+  ],
+  "relationships": [
+    {
+      "target": "product",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "pricing",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "order",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "warehouse",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "logistics",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "asset",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "accounting",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "manufacturing",
+      "type": "information-exchange",
+      "rationale": "Consumes authenticated submitted production execution evidence; independently commits stock effects without calling Manufacturing."
+    },
+    {
+      "target": "quality",
+      "type": "information-exchange",
+      "rationale": "Cooperate through source-owned public boundaries; see canonical record."
+    },
+    {
+      "target": "booking",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "checkout",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "shopping-basket",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "reporting",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "search",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "observability",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "notifications",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "audit",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "logging",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "message-queue",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "configuration",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "clock",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "iam-integration",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "workflow",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "integrations",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "privacy",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "legal-compliance",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "scheduler",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "caching",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "help",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "localisation",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "ui",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "theme-manager",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "policy",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    },
+    {
+      "target": "storage",
+      "type": "information-exchange",
+      "rationale": "Scoped public cooperation and source ownership as defined in the Inventory specification."
+    }
+  ],
+  "governingDecisions": [
+    "ADR-0001",
+    "ADR-0006",
+    "ADR-0009",
+    "ADR-0010",
+    "ADR-0011",
+    "ADR-0012",
+    "ADR-0016",
+    "ADR-0017",
+    "ADR-0018",
+    "ADR-0019",
+    "ADR-0021",
+    "ADR-0022"
+  ],
+  "unresolvedRelationships": [],
+  "implementation": [
+    "typescript",
+    "nuxt-layer"
+  ],
+  "deployment": [
+    "in-process",
+    "worker"
+  ],
+  "presentation": "optional"
+}
